@@ -1,0 +1,25 @@
+name: Setup Super Password CLI
+description: Install a checksum-verified sp executable on Linux x64 or macOS arm64
+inputs:
+  version:
+    description: Pinned CLI release tag
+    required: false
+    default: v0.1.0-preview.1
+outputs:
+  path:
+    description: Absolute path of the installed sp executable
+    value: ${{ steps.install.outputs.path }}
+  version:
+    description: Installed CLI release tag
+    value: ${{ steps.install.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: sh
+      env:
+        SP_SETUP_VERSION: ${{ inputs.version }}
+      run: |
+        bin=$(sh "$GITHUB_ACTION_PATH/ci/install.sh" "$SP_SETUP_VERSION" "$RUNNER_TEMP")
+        printf '%s\n' "$bin" >> "$GITHUB_PATH"
+        printf 'path=%s/sp\nversion=v%s\n' "$bin" "$("$bin/sp" --version)" >> "$GITHUB_OUTPUT"

@@ -1,6 +1,6 @@
 # Super Password CLI releases
 
-This repository publishes the release binaries of the Super Password CLI (`sp`). It contains no source code.
+This repository publishes the release binaries of the Super Password CLI (`sp`). The application source is maintained separately.
 
 [Download v0.1.0-preview.1](https://github.com/SuperPassword/sp-cli-releases/releases/tag/v0.1.0-preview.1)
 
@@ -15,6 +15,64 @@ This repository publishes the release binaries of the Super Password CLI (`sp`).
 | `SHA256SUMS` | SHA-256 checksums of the two binaries |
 
 Each binary is a standalone executable. It is built with the Bun 1.5 ahead-of-time compiler. You do not need Bun to run it. The Linux binary is built for glibc. This release has no musl build (for example, for Alpine).
+
+## Install in CI
+
+Use the [GitHub composite action](action.yml) or [GitLab job template](ci/gitlab.yml) to put `sp` on the job's PATH. The installer tag `setup-v1.0.0` pins CLI `v0.1.0-preview.1`. The CLI release tag alone does not contain these templates.
+
+Use a Linux x86-64 glibc runner or a native Apple silicon macOS runner. Install `sh`, `curl`, CA certificates, `mktemp` and either `sha256sum` or `shasum`. The runner needs HTTPS access to GitHub release downloads. Each job downloads into a new directory and checks the pinned SHA-256 before running the binary. No sudo, Bun, GitHub CLI, account or secret is required to install.
+
+### GitHub Actions
+
+```yaml
+name: Check Super Password CLI
+on: workflow_dispatch
+permissions: {}
+jobs:
+  check:
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - uses: SuperPassword/sp-cli-releases@setup-v1.0.0
+        id: setup
+      - run: sp --version
+```
+
+For Apple silicon use `runs-on: [self-hosted, macOS, ARM64]`. You can use the full installer commit SHA in place of the tag. The action accepts `with.version` and returns `steps.setup.outputs.path` (absolute executable path) and `steps.setup.outputs.version` (CLI tag). Only the pinned version is accepted. The runner cleans its temporary directory.
+
+### GitLab CI/CD
+
+```yaml
+include:
+  - remote: 'https://raw.githubusercontent.com/SuperPassword/sp-cli-releases/setup-v1.0.0/ci/gitlab.yml'
+    integrity: 'sha256-UKgwDEBzzcC3/97jEsQ+ytUOiZy++c+VJfcXUH31kv0='
+
+check-sp:
+  extends: .setup-sp
+  script:
+    - sp --version
+```
+
+GitLab must be able to fetch the public include. Add your runner tags or job image as needed. [GitLab 17.9 and later support integrity](https://docs.gitlab.com/ci/yaml/#includeintegrity). On older instances remove the integrity line and pin the URL to the installer commit SHA.
+
+The template uses `SP_SETUP_VERSION` and installs under `$CI_PROJECT_DIR/.sp-cli-$CI_JOB_ID`. Its `after_script` removes the installation. If you define your own `before_script` or `after_script`, keep the corresponding setup and cleanup commands with [GitLab references](https://docs.gitlab.com/ci/yaml/yaml_optimization/#reference-tags).
+
+```yaml
+my-job:
+  extends: .setup-sp
+  before_script:
+    - !reference [.setup-sp, before_script]
+    - sp --version
+  script:
+    - sp status
+  after_script:
+    - !reference [.setup-sp, after_script]
+```
+
+Set `SP_SERVER` for jobs that call a server. Provide application and Access credentials only in trusted jobs that need them. Use protected, masked variables on GitLab or step-scoped secrets on GitHub. Avoid printing secrets or enabling shell tracing.
+
+### Maintainers
+
+Update the pinned digests in `ci/install.sh`, the action and template defaults, and regenerate with `sh ci/render-gitlab.sh > ci/gitlab.yml`. Update the include URL and integrity hash together. Run `python3 ci/test.py` with PyYAML on both platforms to exercise the shell commands, actual downloads and error handling.
 
 ## Download
 
